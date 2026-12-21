@@ -11,7 +11,7 @@
 
 <script src="https://fast.wistia.com/player.js" async></script>
 <script src="https://fast.wistia.com/embed/gpb0yq7fki.js" async type="module"></script>
-<style>wistia-player[media-id='gpb0yq7fki']:not(:defined){background:center/contain no-repeat url('https://fast.wistia.com/embed/medias/gpb0yq7fki/swatch');display:block;filter:blur(5px);padding-top:42.552%;}</style>
+<style>wistia-player[media-id='gpb0yq7fki']:not(:defined){background:center/contain no-repeat url('https://fast.wistia.com/embed/medias/gpb0yq7fki/swatch');display:block;filter:blur(5px);padding-top:56.25%;}</style>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{--gold:#c9a96e;--gold-l:#e8d5b0;--dark:#0c0c0b;--dark2:#141412;--dark3:#1c1c19;--muted:#5a5a52;--text:#e4e4dc;--text2:#9a9a8e}
@@ -51,6 +51,13 @@ main{max-width:1000px;margin:0 auto;padding:80px 24px 100px;width:100%}
 .np-title{font-family:'Montserrat',sans-serif;font-size:1rem;font-style:italic;color:var(--gold-l)}
 .player-wrap{display:none;width:100%;border-radius:4px;overflow:hidden;background:#000}
 .player-wrap.active{display:block}
+/* Телефон изправен: плейърът е от ръб до ръб */
+@media(max-width:480px){.player-wrap{width:auto;margin:0 -16px;border-radius:0}}
+/* Телефон легнал: възможно най-голям, но целият да се вижда на екрана */
+@media(orientation:landscape) and (max-height:500px){
+.player-wrap{--w:min(100vw,calc(100vh * var(--ar,1.7778)));width:var(--w);margin-left:calc(50% - var(--w) / 2);border-radius:0}
+.player-wrap video{max-height:100vh!important}
+}
 .dl-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 32px;background:var(--dark2);border:1px solid #1e1e1a;border-radius:4px;flex-wrap:wrap;margin-bottom:20px}
 .dl-info h3{font-family:'Montserrat',sans-serif;font-size:1rem;font-weight:300;margin-bottom:4px}
 .dl-info p{font-size:.75rem;color:var(--muted)}
@@ -89,7 +96,7 @@ footer a{color:var(--gold);text-decoration:none}
   <div class="player-section" id="playerSection">
     
     <div class="player-wrap active" id="player-0">
-        <wistia-player media-id="gpb0yq7fki" aspect="2.35006120"></wistia-player>
+        <wistia-player media-id="gpb0yq7fki" aspect="1.77777778"></wistia-player>
       </div>
   </div>
 
@@ -158,6 +165,51 @@ function scrollToPlayer() {
   document.getElementById('playerSection').scrollIntoView({behavior:'smooth',block:'start'})
 }
 
+// ── Край на онлайн гледането: ако видеото е изтрито от облака, вместо счупен плейър показваме обяснение + бутони за сваляне.
+//    Докато видеата работят, нищо не се променя.
+function ssGone(i) {
+  var p = document.getElementById('player-' + i); if (!p || p.getAttribute('data-gone')) return;
+  p.setAttribute('data-gone', '1');
+  var d = VIDEOS[i] || {}, btns = '';
+  var okLink = function(u){ return u && u !== d.src && /^https?:/i.test(u) };
+  var bs = 'display:inline-block;margin:4px;padding:12px 24px;border-radius:2px;text-decoration:none;font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;font-weight:500;';
+  if (okLink(d.download)) btns += '<a href="' + d.download + '" target="_blank" style="' + bs + 'background:var(--gold);color:#0c0c0b">Свали' + (d.download4k ? ' (HD)' : '') + '</a>';
+  if (okLink(d.download4k)) btns += '<a href="' + d.download4k + '" target="_blank" style="' + bs + 'border:1px solid var(--gold);color:var(--gold-l)">Свали в 4K</a>';
+  p.innerHTML = '<div style="padding:44px 24px;text-align:center;background:var(--dark2);border:1px solid var(--dark3);border-radius:4px;line-height:1.7">' +
+    '<div style="font-size:2rem;margin-bottom:10px">🎞️</div>' +
+    '<div style="font-size:1.05rem;color:var(--gold-l);font-style:italic;margin-bottom:8px">Онлайн гледането приключи</div>' +
+    '<div style="font-size:.8rem;color:var(--text2);max-width:420px;margin:0 auto 16px">' + (d.label ? d.label + ' – ' : '') + 'материалът е запазен. Можете да го изтеглите от бутоните (валидни една година).</div>' + btns + '</div>';
+  setTimeout(reportHeight, 200);
+}
+// Пропорцията на плейъра = пропорцията на самото видео (без черни полета)
+function ssAspect(i, r) {
+  var p = document.getElementById('player-' + i); if (!p || !(r > 0)) return;
+  p.style.setProperty('--ar', r);
+  var w = p.querySelector('wistia-player'); if (w) w.setAttribute('aspect', r);
+  setTimeout(reportHeight, 300);
+}
+// Цял екран на телефон → ландшафт (вертикално видео → портрет). На компютър заключването просто се отказва.
+document.addEventListener('fullscreenchange', function(){
+  var o = window.screen.orientation; if (!o) return;
+  var el = document.fullscreenElement;
+  if (!el) { try { o.unlock(); } catch(e){} return; }
+  var p = el.closest('.player-wrap'), r = p && parseFloat(p.style.getPropertyValue('--ar'));
+  if (o.lock) o.lock(r && r < 1 ? 'portrait' : 'landscape').catch(function(){});
+});
+VIDEOS.forEach(function(v, i) {
+  if (/^https?:/i.test(v.src || '')) {
+    var el = document.querySelector('#player-' + i + ' video');
+    if (el) {
+      var chk = function(){ if (el.error && el.error.code === 4) ssGone(i); };
+      el.addEventListener('error', chk); chk();          // грешката може да е станала още преди скрипта
+      setTimeout(chk, 2500);
+    }
+  } else if (v.src) {
+    fetch('https://fast.wistia.com/oembed?url=' + encodeURIComponent('https://fast.wistia.com/medias/' + v.src))
+      .then(function(r){ if (r.status === 404) { ssGone(i); return; } return r.json().then(function(j){ ssAspect(i, j.width / j.height); }); }).catch(function(){});
+  }
+});
+
 // ── [20.12.2026] Проследяване за Suite: изпраща play / ended / прогрес към родителския прозорец.
 //    Извън Suite (директен линк) няма никакъв ефект. Suite записва само клиентски отваряния (не ?preview=1).
 var ssLast = {};
@@ -192,5 +244,6 @@ function ssIdx(src) { for (var i=0;i<VIDEOS.length;i++) if (VIDEOS[i].src === sr
   });
 })();
 </script>
+<script type="application/json" id="ss-look">{"theme":"classic","tagline":"","subline":"","awards":"","heroHeight":0,"dateLabel":"27 юни 2026"}</script>
 </body>
 </html>
